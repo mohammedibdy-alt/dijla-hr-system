@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تنظيف البيانات المكررة - نظام دجلة الخير</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #6d5dfc;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        .status {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            min-height: 400px;
+            max-height: 500px;
+            overflow-y: auto;
+            border: 2px solid #e2e8f0;
+        }
+
+        .log-entry {
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .log-info {
+            background: rgba(109, 93, 252, 0.1);
+            color: #6d5dfc;
+            border-left: 4px solid #6d5dfc;
+        }
+
+        .log-success {
+            background: rgba(74, 222, 128, 0.1);
+            color: #059669;
+            border-left: 4px solid #4ade80;
+        }
+
+        .log-warning {
+            background: rgba(251, 191, 36, 0.1);
+            color: #d97706;
+            border-left: 4px solid #fbbf24;
+        }
+
+        .log-error {
+            background: rgba(239, 68, 68, 0.1);
+            color: #dc2626;
+            border-left: 4px solid #ef4444;
+        }
+
+        .button {
+            background: linear-gradient(135deg, #6d5dfc, #4cc9f0);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+        }
+
+        .button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e2e8f0;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #6d5dfc;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 5px;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #6d5dfc;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🧹 تنظيف البيانات المكررة</h1>
+        <p class="subtitle">نظام دجلة الخير للموارد البشرية</p>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="totalScanned">0</div>
+                <div class="stat-label">سجلات تم فحصها</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalDuplicates">0</div>
+                <div class="stat-label">سجلات مكررة</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalDeleted">0</div>
+                <div class="stat-label">سجلات تم حذفها</div>
+            </div>
+        </div>
+
+        <div class="status" id="logContainer">
+            <div class="log-entry log-info">
+                ℹ️ انقر على "بدء التنظيف" لفحص وإزالة البيانات المكررة من Firebase...
+            </div>
+        </div>
+
+        <button class="button" id="startBtn" onclick="startCleanup()">
+            🚀 بدء التنظيف
+        </button>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCrDuR_ooHjuchIUVKddblCuqLvqkrqsaA",
+            authDomain: "dijla-hr.firebaseapp.com",
+            projectId: "dijla-hr",
+            storageBucket: "dijla-hr.firebasestorage.app",
+            messagingSenderId: "791838798139",
+            appId: "1:791838798139:web:2c3ff610ab90e49c41071e",
+            measurementId: "G-DTKV54LFGK"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let totalScanned = 0;
+        let totalDuplicates = 0;
+        let totalDeleted = 0;
+
+        function log(message, type = 'info') {
+            const logContainer = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+
+            const icons = {
+                info: 'ℹ️',
+                success: '✅',
+                warning: '⚠️',
+                error: '❌'
+            };
+
+            entry.textContent = `${icons[type]} ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        function updateStats() {
+            document.getElementById('totalScanned').textContent = totalScanned;
+            document.getElementById('totalDuplicates').textContent = totalDuplicates;
+            document.getElementById('totalDeleted').textContent = totalDeleted;
+        }
+
+        async function startCleanup() {
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ جاري التنظيف...';
+
+            document.getElementById('logContainer').innerHTML = '';
+            totalScanned = 0;
+            totalDuplicates = 0;
+            totalDeleted = 0;
+            updateStats();
+
+            log('🔐 التحقق من تسجيل الدخول...', 'info');
+
+            // Check if user is logged in
+            if (!auth.currentUser) {
+                log('⚠️ يجب تسجيل الدخول أولاً!', 'warning');
+                log('سأفتح صفحة تسجيل الدخول...', 'info');
+
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 2000);
+                return;
+            }
+
+            log(`✅ مرحباً ${auth.currentUser.email}`, 'success');
+            log('🚀 بدء عملية التنظيف...', 'info');
+
+            const collections = ['users', 'employees', 'jobs', 'applications'];
+
+            for (const collectionName of collections) {
+                try {
+                    log(`\n📂 فحص مجموعة: ${collectionName}`, 'info');
+
+                    const snapshot = await db.collection(collectionName).get();
+                    const seenEmails = new Map();
+                    const toDelete = [];
+
+                    log(`📊 وجدت ${snapshot.size} سجل في ${collectionName}`, 'info');
+                    totalScanned += snapshot.size;
+                    updateStats();
+
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        const id = doc.id;
+                        const email = data.email || data.applicantEmail;
+
+                        if (email && seenEmails.has(email)) {
+                            // Duplicate found
+                            const existing = seenEmails.get(email);
+                            const existingTime = existing.createdAt ? existing.createdAt.toMillis() : 0;
+                            const currentTime = data.createdAt ? data.createdAt.toMillis() : 0;
+
+                            if (currentTime < existingTime || currentTime === 0) {
+                                // Current record is older, delete it
+                                toDelete.push({ id, email, reason: 'أقدم' });
+                            } else {
+                                // Existing record is older, delete it
+                                toDelete.push({
+                                    id: existing.id,
+                                    email,
+                                    reason: 'أقدم'
+                                });
+                                seenEmails.set(email, { id, createdAt: data.createdAt });
+                            }
+                        } else {
+                            if (email) {
+                                seenEmails.set(email, { id, createdAt: data.createdAt });
+                            }
+                        }
+                    });
+
+                    if (toDelete.length > 0) {
+                        log(`⚠️ وجدت ${toDelete.length} سجل مكرر في ${collectionName}`, 'warning');
+                        totalDuplicates += toDelete.length;
+                        updateStats();
+
+                        const confirmDelete = confirm(
+                            `هل تريد حذف ${toDelete.length} سجل مكرر من ${collectionName}?\n\n` +
+                            `السجلات المكررة:\n${toDelete.map(d => `- ${d.email || d.id}`).join('\n')}`
+                        );
+
+                        if (confirmDelete) {
+                            for (const item of toDelete) {
+                                try {
+                                    await db.collection(collectionName).doc(item.id).delete();
+                                    log(`✅ حذف: ${item.email || item.id} (${item.reason})`, 'success');
+                                    totalDeleted++;
+                                    updateStats();
+                                } catch (error) {
+                                    log(`❌ خطأ في حذف ${item.id}: ${error.message}`, 'error');
+                                }
+                            }
+                        } else {
+                            log(`⏭️ تم تخطي ${collectionName}`, 'warning');
+                        }
+                    } else {
+                        log(`✅ لا توجد سجلات مكررة في ${collectionName}`, 'success');
+                    }
+
+                } catch (error) {
+                    log(`❌ خطأ في معالجة ${collectionName}: ${error.message}`, 'error');
+                }
+            }
+
+            log('\n🎉 اكتمل التنظيف!', 'success');
+            log(`📊 النتائج النهائية:`, 'info');
+            log(`   - السجلات المفحوصة: ${totalScanned}`, 'info');
+            log(`   - السجلات المكررة: ${totalDuplicates}`, 'info');
+            log(`   - السجلات المحذوفة: ${totalDeleted}`, 'info');
+
+            btn.disabled = false;
+            btn.textContent = '✅ اكتمل التنظيف - أعد التشغيل إذا لزم الأمر';
+
+            if (totalDeleted > 0) {
+                alert(`✅ نجح التنظيف!\n\nتم حذف ${totalDeleted} سجل مكرر من أصل ${totalDuplicates} سجل.\n\nيرجى تحديث صفحة النظام الرئيسية (Ctrl+Shift+R).`);
+            } else {
+                alert('✅ رائع! لا توجد بيانات مكررة في النظام.');
+            }
+        }
+
+        // Check auth state on load
+        auth.onAuthStateChanged(user => {
+            if (!user) {
+                log('⚠️ يجب تسجيل الدخول أولاً!', 'warning');
+                log('افتح index.html وسجل دخول كـ Nour Sabah، ثم ارجع لهذه الصفحة.', 'info');
+            } else {
+                log(`✅ مسجل دخول كـ: ${user.email}`, 'success');
+                log('يمكنك الآن البدء بالتنظيف!', 'info');
+            }
+        });
+    </script>
+</body>
+
+</html>
